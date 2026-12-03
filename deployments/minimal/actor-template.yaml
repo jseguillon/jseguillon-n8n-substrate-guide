@@ -1,0 +1,28 @@
+metadata:
+  atespace: n8n-sandboxes
+  name: n8n-minimal-sdk-v1
+workerSelector:
+  matchLabels:
+    workload: n8n-sandbox
+containers:
+  - name: sandbox
+    image: ${ACTOR_IMAGE}
+    volumeMounts:
+      - {name: workspace, mountPath: /home/user/workspace}
+    wakeupProbe:
+      httpGet: {path: /healthz, port: 80}
+      timeoutSeconds: 180
+    securityContext:
+      capabilities:
+        drop: [ALL]
+        add: [NET_BIND_SERVICE]
+resources:
+  limits:
+    cpuMillicores: 1000
+    memoryBytes: 536870912
+volumes:
+  - {name: workspace, durableDir: {}}
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_VOLUMES
+  goldenSnapshotConfig:
+    mode: GOLDEN_SNAPSHOT_MODE_ENABLED

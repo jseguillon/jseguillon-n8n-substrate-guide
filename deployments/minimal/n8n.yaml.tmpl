@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: n8n-substrate-minimal, namespace: n8n-app}
+spec:
+  storageClassName: longhorn
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: n8n-substrate-minimal, namespace: n8n-app}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: n8n-substrate-minimal}}
+  template:
+    metadata: {labels: {app: n8n-substrate-minimal}}
+    spec:
+      nodeSelector: {kubernetes.io/arch: amd64}
+      serviceAccountName: n8n
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: n8n
+        image: ${N8N_IMAGE}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        ports: [{name: http, containerPort: 5678}]
+        resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: '2', memory: 2Gi}}
+        readinessProbe: {httpGet: {path: /healthz/readiness, port: http}, periodSeconds: 5}
+        env:
+        - {name: N8N_HOST, value: '${DEMO_HOST}'}
+        - {name: N8N_PROTOCOL, value: http}
+        - {name: N8N_EDITOR_BASE_URL, value: 'http://${DEMO_HOST}:${DEMO_PORT}'}
+        - {name: WEBHOOK_URL, value: 'http://${DEMO_HOST}:${DEMO_PORT}/'}
+        - {name: N8N_SECURE_COOKIE, value: 'false'}
+        - {name: N8N_PROXY_HOPS, value: '1'}
+        - {name: EXECUTIONS_MODE, value: regular}
+        - {name: N8N_INSTANCE_AI_ENABLED, value: 'true'}
+        - {name: N8N_INSTANCE_AI_SANDBOX_PROVIDER, value: substrate}
+        - {name: N8N_INSTANCE_AI_SANDBOX_ENABLED, value: 'true'}
+        - {name: N8N_AGENTS_AI_SANDBOX_ENABLED, value: 'true'}
+        - {name: N8N_AGENTS_AI_SANDBOX_EGRESS_POLICY, value: opt-out}
+        - {name: SUBSTRATE_ATESPACE, value: n8n-sandboxes}
+        - {name: SUBSTRATE_ACTOR_TEMPLATE, value: n8n-minimal-sdk-v1}
+        - {name: SUBSTRATE_ROUTER_URL, value: 'https://atenet-router.ate-system.svc:443'}
+        - {name: SUBSTRATE_SERVER_NAME, value: api.ate-system.svc}
+        - {name: SUBSTRATE_API_ENDPOINT, value: 'api.ate-system.svc:443'}
+        - {name: SUBSTRATE_TOKEN_FILE, value: /run/substrate/token}
+        - {name: SUBSTRATE_CA_FILE, value: /run/substrate/ca.crt}
+        - {name: SUBSTRATE_ROUTER_CREDENTIAL_FILE, value: /run/router/bundle.pem}
+        volumeMounts:
+        - {name: data, mountPath: /home/node/.n8n}
+        - {name: api, mountPath: /run/substrate, readOnly: true}
+        - {name: router, mountPath: /run/router, readOnly: true}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: n8n-substrate-minimal}
+      - name: api
+        projected:
+          sources:
+          - serviceAccountToken: {audience: api.ate-system.svc, expirationSeconds: 3600, path: token}
+          - clusterTrustBundle:
+              signerName: servicedns.podcert.ate.dev/identity
+              labelSelector: {matchLabels: {podcert.ate.dev/canarying: live}}
+              path: ca.crt
+      - name: router
+        projected:
+          sources:
+          - podCertificate: {signerName: podidentity.podcert.ate.dev/identity, credentialBundlePath: bundle.pem, keyType: ECDSAP256}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: n8n-substrate-minimal, namespace: n8n-app}
+spec:
+  selector: {app: n8n-substrate-minimal}
+  ports: [{name: http, port: 5678, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: n8n-substrate-minimal
+  namespace: n8n-app
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: 'off'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: ${DEMO_HOST}
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend: {service: {name: n8n-substrate-minimal, port: {number: 5678}}}
