@@ -11,7 +11,7 @@ confirms the plan.
 Before advising on deployment, read the online installation guide and the local
 `README.md`:
 
-- [Installation guide on GitHub](https://github.com/jseguillon/jseguillon-n8n-substrate-guide/blob/main/README.md)
+- [Minimal PR installation guide](https://github.com/jseguillon/jseguillon-n8n-substrate-guide/blob/deploy/substrate-minimal/README.md) (use this checkout's README and `release.env` together; `main` describes a different n8n build)
 - [Guide repository and deployment files](https://github.com/jseguillon/jseguillon-n8n-substrate-guide)
 - [Upstream Agent Substrate v1.0.0 operator guide](https://github.com/agent-substrate/substrate/blob/v1.0.0/docs/guides/operator-install.md)
 
@@ -81,11 +81,10 @@ answer or approval.
 8. **Which deployment method does the user prefer where applicable: Helm,
    Kustomize, or plain manifests/installer?** Ask explicitly rather than selecting
    a method implicitly, and explain which components each supported path manages.
-   - For Kubernetes n8n, the guide supports a Helm alternative, a Kustomize path,
-     and plain manifests.
-   - Substrate v1.0.0 has no Helm chart in this guide. The Helm alternative manages
-     n8n only and uses the Substrate installer for ATE. The Kustomize path manages
-     ATE and n8n workloads but still requires signing/database/API bootstrap steps.
+    - This PR guide covers one same-cluster path: upstream v1.0.0 ATE installer
+      (or an existing compatible install), gVisor workers, ATE API objects and plain
+      Kubernetes n8n manifests with loopback port-forward. Helm, Docker n8n,
+      cross-cluster and public ingress are adaptations, not tested paths here.
    - Ask separately for other Kubernetes components, such as a new object store,
      when more than one supported deployment method is available. For Docker n8n,
      Helm/Kustomize do not apply to n8n itself.

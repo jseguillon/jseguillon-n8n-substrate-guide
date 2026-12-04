@@ -2,7 +2,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: {name: n8n-substrate-minimal, namespace: n8n-app}
 spec:
-  storageClassName: longhorn
   accessModes: [ReadWriteOnce]
   resources: {requests: {storage: 2Gi}}
 ---
@@ -33,12 +32,11 @@ spec:
         resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: '2', memory: 2Gi}}
         readinessProbe: {httpGet: {path: /healthz/readiness, port: http}, periodSeconds: 5}
         env:
-        - {name: N8N_HOST, value: '${DEMO_HOST}'}
+        - {name: N8N_HOST, value: localhost}
         - {name: N8N_PROTOCOL, value: http}
-        - {name: N8N_EDITOR_BASE_URL, value: 'http://${DEMO_HOST}:${DEMO_PORT}'}
-        - {name: WEBHOOK_URL, value: 'http://${DEMO_HOST}:${DEMO_PORT}/'}
+        - {name: N8N_EDITOR_BASE_URL, value: 'http://localhost:5678'}
+        - {name: WEBHOOK_URL, value: 'http://localhost:5678/'}
         - {name: N8N_SECURE_COOKIE, value: 'false'}
-        - {name: N8N_PROXY_HOPS, value: '1'}
         - {name: EXECUTIONS_MODE, value: regular}
         - {name: N8N_INSTANCE_AI_ENABLED, value: 'true'}
         - {name: N8N_INSTANCE_AI_SANDBOX_PROVIDER, value: substrate}
@@ -79,22 +77,3 @@ metadata: {name: n8n-substrate-minimal, namespace: n8n-app}
 spec:
   selector: {app: n8n-substrate-minimal}
   ports: [{name: http, port: 5678, targetPort: http}]
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: n8n-substrate-minimal
-  namespace: n8n-app
-  annotations:
-    nginx.ingress.kubernetes.io/proxy-buffering: 'off'
-    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
-    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
-spec:
-  ingressClassName: nginx
-  rules:
-  - host: ${DEMO_HOST}
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend: {service: {name: n8n-substrate-minimal, port: {number: 5678}}}
